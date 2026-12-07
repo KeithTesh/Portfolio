@@ -111,6 +111,11 @@ type Overview = {
     unreadMessages: number;
   };
   analytics: { configured: boolean; message: string };
+  integrations: {
+    database: { status: string; message: string };
+    googleAnalytics: { status: string; message: string };
+    socialPublishing: { status: string; message: string };
+  };
   recentActivity: { id: string; summary: string; createdAt: string }[];
 };
 
@@ -436,6 +441,10 @@ function AdminDashboardContent() {
   const router = useRouter();
 
   const loadSection = useCallback(async (section: Section) => {
+    if (section === "Overview") {
+      setData((current) => ({ ...current, overview: undefined }));
+    }
+
     try {
       if (section === "Overview") {
         const result = await requestJson<Overview>("/api/admin/overview");
@@ -469,6 +478,9 @@ function AdminDashboardContent() {
         setData((current) => ({ ...current, profile: result.profile }));
       }
     } catch (loadError) {
+      if (section === "Overview") {
+        setData((current) => ({ ...current, overview: undefined }));
+      }
       setError(loadError instanceof Error ? loadError.message : "Could not load this section.");
     } finally {
       setLoading(false);
@@ -615,7 +627,7 @@ function AdminDashboardContent() {
                 {activeSection === "Media" && <MediaPanel media={data.media} onRefresh={() => loadSection("Media")} setError={setError} setNotice={setNotice} />}
                 {activeSection === "Calendar" && <CalendarPanel events={data.calendar?.events ?? []} />}
                 {activeSection === "Social" && <SocialPanel social={data.social} busy={busy} onMutate={mutate} />}
-                {activeSection === "Analytics" && <AnalyticsPanel analytics={data.analytics} />}
+                {activeSection === "Analytics" && <AnalyticsPanel analytics={data.analytics} error={error} />}
                 {activeSection === "Inbox" && <InboxPanel messages={data.messages ?? []} busy={busy} onMutate={mutate} />}
                 {activeSection === "SEO" && <SeoPanel settings={data.settings} busy={busy} onMutate={mutate} />}
                 {activeSection === "Settings" && <SettingsPanel settings={data.settings} busy={busy} onMutate={mutate} />}
@@ -661,9 +673,21 @@ function OverviewPanel({ overview, onNavigate }: { overview?: Overview; onNaviga
         <section className="glass rounded-2xl p-5 sm:p-6">
           <h2 className="font-bold">Integrations</h2>
           <div className="mt-4 space-y-3">
-            <IntegrationRow name="Neon database" status="Connected" note="Content and settings are stored in your database." />
-            <IntegrationRow name="Google Analytics" status={overview?.analytics.configured ? "Configured" : "Not connected"} note={overview?.analytics.message ?? "Analytics status is loading."} />
-            <IntegrationRow name="Social publishing" status="Not connected" note="Drafts are saved here; publishing requires an official platform connection." />
+            <IntegrationRow
+              name="Neon database"
+              status={overview?.integrations.database.status ?? "UNKNOWN"}
+              note={overview?.integrations.database.message ?? "The database connection could not be verified."}
+            />
+            <IntegrationRow
+              name="Google Analytics"
+              status={overview?.integrations.googleAnalytics.status ?? "UNKNOWN"}
+              note={overview?.integrations.googleAnalytics.message ?? "Analytics configuration could not be verified."}
+            />
+            <IntegrationRow
+              name="Social publishing"
+              status={overview?.integrations.socialPublishing.status ?? "UNKNOWN"}
+              note={overview?.integrations.socialPublishing.message ?? "Social account status could not be verified."}
+            />
           </div>
         </section>
       </div>
@@ -672,7 +696,7 @@ function OverviewPanel({ overview, onNavigate }: { overview?: Overview; onNaviga
 }
 
 function IntegrationRow({ name, status, note }: { name: string; status: string; note: string }) {
-  return <div className="rounded-xl border border-[#302843] bg-[#100c19]/60 p-3"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{name}</p><StatusBadge value={status === "Connected" ? "CONNECTED" : "NOT_CONNECTED"} /></div><p className="mt-1 text-xs leading-5 text-[#9991a9]">{note}</p></div>;
+  return <div className="rounded-xl border border-[#302843] bg-[#100c19]/60 p-3"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold">{name}</p><StatusBadge value={status} /></div><p className="mt-1 text-xs leading-5 text-[#9991a9]">{note}</p></div>;
 }
 
 function ProjectsPanel({
@@ -1029,14 +1053,22 @@ function SocialPanel({
   );
 }
 
-function AnalyticsPanel({ analytics }: { analytics?: DashboardData["analytics"] }) {
+function AnalyticsPanel({ analytics, error }: { analytics?: DashboardData["analytics"]; error: string }) {
   return <>
     <SectionHeading eyebrow="Insights" title="Analytics" description="Only provider-reported figures are displayed. No traffic numbers are estimated or fabricated." />
     <div className="glass rounded-2xl p-5 sm:p-7">
-      {analytics?.configured ? <><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-lg font-bold">Google Analytics 4</p><p className="mt-1 text-sm text-[#aaa2b9]">Last 28 days · Google Analytics Data API</p></div><StatusBadge value="CONNECTED" /></div>
+      {error ? (
+        <div className="max-w-2xl">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-bold">Analytics report unavailable</h2>
+            <StatusBadge value="ERROR" />
+          </div>
+          <p className="mt-4 text-sm leading-6 text-rose-100">{error}</p>
+        </div>
+      ) : analytics?.configured ? <><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-lg font-bold">Google Analytics 4</p><p className="mt-1 text-sm text-[#aaa2b9]">Last 28 days · Google Analytics Data API</p></div><StatusBadge value="CONNECTED" /></div>
         {analytics.metrics ? <div className="mt-6 grid gap-3 sm:grid-cols-3">{Object.entries(analytics.metrics).map(([label, value]) => <div key={label} className="rounded-xl border border-[#302843] bg-[#100c19]/50 p-4"><p className="text-xs capitalize text-[#9991a9]">{label.replaceAll("_", " ")}</p><p className="mt-2 text-2xl font-bold">{Number(value).toLocaleString()}</p></div>)}</div> : <p className="mt-5 text-sm text-[#aaa2b9]">{analytics.message}</p>}
         {analytics.topPages?.length ? <div className="mt-6"><h2 className="font-semibold">Top pages</h2><div className="mt-3 divide-y divide-[#302843]">{analytics.topPages.map((page) => <div key={page.path} className="flex items-center justify-between gap-3 py-3 text-sm"><span className="break-all text-[#c8c1d4]">{page.path}</span><span className="shrink-0 tabular-nums text-[#aaa2b9]">{page.views.toLocaleString()} views</span></div>)}</div></div> : null}
-      </> : <div className="max-w-2xl"><div className="flex items-center gap-3"><span className="rounded-xl bg-[#493871]/30 p-3 text-[#c5a8ff]"><BarChart3 size={22} /></span><div><h2 className="text-lg font-bold">Analytics not connected</h2><StatusBadge value="NOT_CONNECTED" /></div></div><p className="mt-4 text-sm leading-6 text-[#aaa2b9]">Add a Google Analytics 4 property ID and a service account with read access to enable real traffic reports. No sample values are shown.</p><div className="mt-4 rounded-xl border border-[#302843] bg-[#100c19] p-4 font-mono text-xs leading-6 text-[#c8c1d4]">GA4_PROPERTY_ID<br />GOOGLE_SERVICE_ACCOUNT_CLIENT_EMAIL<br />GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY</div></div>}
+      </> : <div className="max-w-2xl"><div className="flex items-center gap-3"><span className="rounded-xl bg-[#493871]/30 p-3 text-[#c5a8ff]"><BarChart3 size={22} /></span><div><h2 className="text-lg font-bold">Analytics not configured</h2><StatusBadge value="NOT_CONFIGURED" /></div></div><p className="mt-4 text-sm leading-6 text-[#aaa2b9]">{analytics?.message ?? "Add the GA4 property and service account credentials to enable real reports."} No sample values are shown.</p><div className="mt-4 rounded-xl border border-[#302843] bg-[#100c19] p-4 font-mono text-xs leading-6 text-[#c8c1d4]">GA4_PROPERTY_ID<br />GOOGLE_SERVICE_ACCOUNT_CLIENT_EMAIL<br />GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY</div></div>}
     </div>
   </>;
 }
