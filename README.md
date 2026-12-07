@@ -9,7 +9,8 @@ Responsive Next.js portfolio and CMS foundation for Keith Mutethia Ndege. Built 
 3. Ensure Neon's pooled `DATABASE_URL` and direct `DATABASE_URL_UNPOOLED` connection strings are present.
 4. Generate the Prisma client: `npm run db:generate`.
 5. Apply migrations after choosing the Neon project/branch: `npm run db:migrate:dev`.
-6. Start the app: `npm run dev`.
+6. Seed the administrator and the existing, factual portfolio projects: `npm run db:seed`.
+7. Start the app: `npm run dev`.
 
 The public contact form stores submissions in Neon. Resend notifications are sent when `RESEND_API_KEY` is configured.
 
@@ -22,9 +23,9 @@ The public contact form stores submissions in Neon. Resend notifications are sen
 - The app uses Prisma for server-side database access. Neon Auth is configured as the Data API's JWT provider, but it does not replace the separate CMS administrator login.
 - Use `npm run db:migrate:dev` for development and `npm run db:migrate` to apply checked-in migrations to a deployment.
 - Run `npm run build` to generate Prisma Client and build the app.
-- Run `npm run db:seed` once to create/update the sole CMS administrator from `ADMIN_EMAIL` and `ADMIN_PASSWORD`; passwords are bcrypt-hashed before storage.
+- Run `npm run db:seed` to create the sole CMS administrator if missing and seed the existing portfolio projects and social platform choices. Re-running it does not reset an existing administrator password or overwrite edited content.
 
-The initial schema migration at `prisma/migrations/20261207110000_init` is applied to the linked `production` branch. For ongoing development, use a development branch rather than changing the production schema directly.
+The initial schema and Control Center migrations are applied to the linked `production` branch. For ongoing development, use a development branch rather than changing the production schema directly.
 
 ## GitHub and Vercel
 
@@ -39,9 +40,13 @@ The Neon production branch is linked locally through the git-ignored `.neon` fil
 ## Integrations and production readiness
 
 - **CMS authentication:** `/admin` requires a database-backed admin account and signed, HTTP-only session cookie. Seed the account with `npm run db:seed`; login is rate-limited and the page does not prefill personal credentials. Use a unique admin password with at least 12 characters.
-- **Neon Auth and Data API:** Managed Auth is the Data API JWT provider. The current app does not call the Data API or use Neon Auth for CMS login; keep database grants and RLS restrictive if adding browser-facing Data API calls.
+- **Neon Auth and Data API:** Managed Auth is the Data API JWT provider. The current app does not call the Data API or use Neon Auth for CMS login. Authenticated Data API access is restricted to published projects/articles and their public relations; drafts and CMS-only data remain server-side.
 - **Resend:** Configure `RESEND_API_KEY`, `CONTACT_FROM_EMAIL`, and `CONTACT_TO_EMAIL`.
 - **Arcjet:** `ARCJET_KEY` must be an Actor key beginning with `ajkey_`. An Arcjet Project key cannot be used by the SDK. Arcjet Shield, login/contact rate limits, and contact bot detection guard the corresponding handlers.
-- **Media storage and analytics:** schema foundations exist; a Cloudinary/UploadThing provider and analytics service still need configuration.
+- **Control Center:** `/admin` includes protected project/article CRUD, media folders and uploads, social drafts and scheduling, contact inbox, content calendar, SEO, site settings, and administrator profile/security. Published database content is served on the public project and article pages.
+- **Cloudinary media:** configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` to enable authenticated uploads and remote deletion. Uploads are limited to supported image, video, and PDF types up to 10 MB.
+- **Analytics:** configure `GA4_PROPERTY_ID`, `GOOGLE_SERVICE_ACCOUNT_CLIENT_EMAIL`, and `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`; grant the service account Analytics Viewer access. Reports come from the Google Analytics Data API; without credentials the CMS shows an explicit disconnected state.
+- **Social publishing:** drafts and schedule reminders are stored in the CMS. The app does not publish to social networks unless an official platform integration is configured; mark a post published only after publishing it yourself.
+- **SEO and site settings:** metadata, search indexing, profile copy, contact details, and social links are managed from the CMS and used by the public site. Apply the checked-in migrations before running the updated app.
 
 Copy `.env.example` to `.env.local` and set your values locally. Use a fresh, unique admin password (at least 12 characters), and do not paste credentials into chat or commit them. Never commit real values.

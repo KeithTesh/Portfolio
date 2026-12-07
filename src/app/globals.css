@@ -68,6 +68,15 @@ a { color: inherit; text-decoration: none; }
 .nav-link { color:#a8a1b8; transition:.2s ease; }
 .nav-link:hover, .nav-link.active { color:#fff; }
 .focus-ring:focus-visible { outline:2px solid #c5a8ff; outline-offset:4px; }
+.admin-input { display:block; width:100%; min-height:46px; border:1px solid #403552; border-radius:11px; background:#100c19; padding:10px 12px; color:#f5f2fc; font:inherit; font-size:14px; outline:none; transition:border-color .2s ease, box-shadow .2s ease; }
+.admin-input::placeholder { color:#716a7e; }
+.admin-input:focus { border-color:#a477ff; box-shadow:0 0 0 3px rgba(164,119,255,.16); }
+.admin-input option { background:#151020; color:#f5f2fc; }
+.icon-button { display:inline-flex; min-width:38px; min-height:38px; align-items:center; justify-content:center; border:1px solid #403552; border-radius:10px; background:rgba(28,23,40,.75); color:#c8c1d4; transition:.2s ease; }
+.icon-button:hover { border-color:#7045b5; color:#fff; }
+.danger-button:hover { border-color:rgba(244,63,94,.45); background:rgba(244,63,94,.1); color:#fecdd3; }
+button:not(:disabled) { cursor:pointer; }
+button:disabled { cursor:not-allowed; }
 @media (max-width: 760px) {
   .section { padding:64px 20px; }
   .section.page-top { padding-top:128px; }

@@ -5,7 +5,13 @@ import type { ReactNode } from "react";
 import { Footer } from "@/components/footer";
 import { Navigation } from "@/components/navigation";
 
-export function SiteChrome({ children }: { children: ReactNode }) {
+type SiteChromeSettings = {
+  contactEmail: string | null;
+  footerText: string | null;
+  socialLinks: { label: string; url: string }[];
+};
+
+export function SiteChrome({ children, settings }: { children: ReactNode; settings: SiteChromeSettings }) {
   const pathname = usePathname();
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
 
@@ -13,7 +19,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
     <>
       {!isAdminRoute && <Navigation />}
       {children}
-      {!isAdminRoute && <Footer />}
+      {!isAdminRoute && <Footer settings={settings} />}
     </>
   );
 }

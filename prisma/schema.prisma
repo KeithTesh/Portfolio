@@ -19,47 +19,84 @@ enum PublicationStatus {
   ARCHIVED
 }
 
+enum SocialPostStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  FAILED
+}
+
+enum IntegrationStatus {
+  NOT_CONNECTED
+  CONNECTED
+  ERROR
+}
+
+enum AnalyticsProvider {
+  GA4
+  SEARCH_CONSOLE
+  SITE
+}
+
 model AdminUser {
-  id           String   @id @default(cuid())
+  id           String                    @id @default(cuid())
   name         String
-  email        String   @unique
+  email        String                    @unique
   passwordHash String
-  role         RoleName @default(ADMIN)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role         RoleName                  @default(ADMIN)
+  resetTokens  AdminPasswordResetToken[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+}
+
+model AdminPasswordResetToken {
+  id          String    @id @default(cuid())
+  adminUserId String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+
+  @@index([adminUserId, expiresAt])
 }
 
 model Technology {
-  id        String             @id @default(cuid())
-  name      String             @unique
+  id        String              @id @default(cuid())
+  name      String              @unique
   category  String
   projects  ProjectTechnology[]
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
 }
 
 model Project {
-  id             String             @id @default(cuid())
-  title          String
-  slug           String             @unique
-  shortDesc      String
-  fullDesc       String             @default("")
-  problem        String             @default("")
-  solution       String             @default("")
-  coverImage     String?
-  demoUrl        String?
-  githubUrl      String?
-  embedEnabled   Boolean            @default(false)
-  category       String
-  status         PublicationStatus  @default(DRAFT)
-  featured       Boolean            @default(false)
-  seoTitle       String?
-  seoDescription String?
+  id              String              @id @default(cuid())
+  title           String
+  slug            String              @unique
+  shortDesc       String
+  fullDesc        String              @default("")
+  problem         String              @default("")
+  solution        String              @default("")
+  coverImage      String?
+  demoUrl         String?
+  githubUrl       String?
+  embedEnabled    Boolean             @default(false)
+  features        String[]            @default([])
+  category        String
+  status          PublicationStatus   @default(DRAFT)
+  featured        Boolean             @default(false)
+  seoTitle        String?
+  seoDescription  String?
+  canonicalUrl    String?
+  openGraphImage  String?
   publicationDate DateTime?
-  technologies   ProjectTechnology[]
-  images         ProjectImage[]
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  technologies    ProjectTechnology[]
+  images          ProjectImage[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
   @@index([status, featured])
 }
 
@@ -68,6 +105,7 @@ model ProjectTechnology {
   technologyId String
   project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   technology   Technology @relation(fields: [technologyId], references: [id], onDelete: Cascade)
+
   @@id([projectId, technologyId])
 }
 
@@ -81,10 +119,10 @@ model ProjectImage {
 }
 
 model BlogCategory {
-  id     String     @id @default(cuid())
-  name   String     @unique
-  slug   String     @unique
-  posts  BlogPost[]
+  id    String     @id @default(cuid())
+  name  String     @unique
+  slug  String     @unique
+  posts BlogPost[]
 }
 
 model BlogTag {
@@ -109,9 +147,12 @@ model BlogPost {
   readingTime    Int               @default(1)
   seoTitle       String?
   seoDescription String?
+  canonicalUrl   String?
+  openGraphImage String?
   publishedAt    DateTime?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
+
   @@index([status, publishedAt])
 }
 
@@ -120,6 +161,7 @@ model BlogPostTag {
   tagId  String
   post   BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
   tag    BlogTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
   @@id([postId, tagId])
 }
 
@@ -145,13 +187,13 @@ model Education {
 }
 
 model Certification {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   name      String
   issuer    String?
   url       String?
   issuedAt  DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 }
 
 model Testimonial {
@@ -173,37 +215,59 @@ model ContactSubmission {
   read      Boolean  @default(false)
   archived  Boolean  @default(false)
   createdAt DateTime @default(now())
+
   @@index([read, archived])
+  @@index([createdAt])
 }
 
 model MediaAsset {
-  id        String   @id @default(cuid())
-  name      String
-  url       String
-  mimeType  String
-  size      Int
-  alt       String?
-  createdAt DateTime @default(now())
+  id         String       @id @default(cuid())
+  name       String
+  url        String
+  mimeType   String
+  size       Int
+  alt        String?
+  provider   String?
+  providerId String?
+  folderId   String?
+  folder     MediaFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([folderId, createdAt])
+}
+
+model MediaFolder {
+  id        String       @id @default(cuid())
+  name      String       @unique
+  assets    MediaAsset[]
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
 }
 
 model SiteSettings {
-  id          String  @id @default("main")
-  siteTitle   String  @default("Keith Mutethia Ndege | Software Engineer")
-  description String?
-  keywords    String?
-  siteUrl     String?
-  ogImage     String?
-  noIndex     Boolean @default(false)
-  verification String?
-  headline    String?
-  about       String?
-  cvUrl       String?
-  available   Boolean @default(true)
-  updatedAt   DateTime @updatedAt
+  id                  String   @id @default("main")
+  siteTitle           String   @default("Keith Mutethia Ndege | Software Engineer")
+  description         String?
+  keywords            String?
+  siteUrl             String?
+  ogImage             String?
+  noIndex             Boolean  @default(false)
+  verification        String?
+  headline            String?
+  heroDescription     String?
+  profileIntroduction String?
+  profileImage        String?
+  about               String?
+  cvUrl               String?
+  contactEmail        String?
+  footerText          String?
+  available           Boolean  @default(true)
+  updatedAt           DateTime @updatedAt
 }
 
 model SocialLink {
-  id    String @id @default(cuid())
+  id    String  @id @default(cuid())
   label String
   url   String
   icon  String?
@@ -215,5 +279,73 @@ model AnalyticsEvent {
   path      String?
   metadata  Json?
   createdAt DateTime @default(now())
+
   @@index([type, createdAt])
+}
+
+model SocialPlatform {
+  id        String            @id @default(cuid())
+  slug      String            @unique
+  name      String
+  status    IntegrationStatus @default(NOT_CONNECTED)
+  account   SocialAccount?
+  posts     SocialPost[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+}
+
+model SocialAccount {
+  id         String            @id @default(cuid())
+  platformId String            @unique
+  handle     String?
+  profileUrl String?
+  status     IntegrationStatus @default(NOT_CONNECTED)
+  platform   SocialPlatform    @relation(fields: [platformId], references: [id], onDelete: Cascade)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+}
+
+model SocialPost {
+  id           String           @id @default(cuid())
+  platformId   String
+  caption      String
+  hashtags     String[]         @default([])
+  mediaUrls    String[]         @default([])
+  status       SocialPostStatus @default(DRAFT)
+  scheduledAt  DateTime?
+  publishedAt  DateTime?
+  publishedUrl String?
+  lastError    String?
+  platform     SocialPlatform   @relation(fields: [platformId], references: [id], onDelete: Restrict)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([status, scheduledAt])
+}
+
+model AnalyticsSnapshot {
+  id         String            @id @default(cuid())
+  provider   AnalyticsProvider
+  rangeStart DateTime
+  rangeEnd   DateTime
+  metrics    Json
+  capturedAt DateTime          @default(now())
+
+  @@unique([provider, rangeStart, rangeEnd])
+  @@index([provider, capturedAt])
+}
+
+model AuditLog {
+  id          String     @id @default(cuid())
+  adminUserId String?
+  action      String
+  entity      String
+  entityId    String?
+  summary     String
+  metadata    Json?
+  adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
 }

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { connection } from "next/server";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { SiteChrome } from "@/components/site-chrome";
+import { DynamicSiteChrome } from "@/components/dynamic-site-chrome";
+import { getPrismaClient } from "@/lib/prisma";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,20 +16,36 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Keith Mutethia Ndege | Software Engineer",
-    template: "%s | Keith Ndege",
-  },
-  description:
-    "Software Engineer in Nairobi specializing in React, Next.js, Node.js, TypeScript, and PostgreSQL.",
-  keywords: ["Software Engineer", "Full-Stack Developer", "Next.js Developer", "TypeScript", "Keith Ndege"],
-  openGraph: {
-    title: "Keith Mutethia Ndege | Software Engineer",
-    description: "Full-stack software engineer building practical digital products.",
-    type: "website",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const settings = await getPrismaClient().siteSettings.findUnique({ where: { id: "main" } });
+  const title = settings?.siteTitle || "Keith Mutethia Ndege | Software Engineer";
+  const description =
+    settings?.description ||
+    "Software Engineer in Nairobi specializing in React, Next.js, Node.js, TypeScript, and PostgreSQL.";
+  const siteUrl = settings?.siteUrl || process.env.NEXT_PUBLIC_SITE_URL;
+
+  return {
+    metadataBase: siteUrl ? new URL(siteUrl) : undefined,
+    title: { default: title, template: "%s | Keith Ndege" },
+    description,
+    keywords: settings?.keywords?.split(",").map((keyword) => keyword.trim()).filter(Boolean) ?? [
+      "Software Engineer",
+      "Full-Stack Developer",
+      "Next.js Developer",
+      "TypeScript",
+      "Keith Ndege",
+    ],
+    robots: { index: !settings?.noIndex, follow: !settings?.noIndex },
+    ...(settings?.verification ? { verification: { google: settings.verification } } : {}),
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      ...(settings?.ogImage ? { images: [settings.ogImage] } : {}),
+    },
+  };
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -36,7 +55,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <div className="site-shell">
-          <SiteChrome>{children}</SiteChrome>
+          <Suspense fallback={<div className="min-h-screen">{children}</div>}>
+            <DynamicSiteChrome>{children}</DynamicSiteChrome>
+          </Suspense>
         </div>
       </body>
     </html>
