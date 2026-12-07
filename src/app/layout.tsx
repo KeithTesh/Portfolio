@@ -2,9 +2,16 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Geist, Geist_Mono } from "next/font/google";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
 import { DynamicSiteChrome } from "@/components/dynamic-site-chrome";
 import { getPrismaClient } from "@/lib/prisma";
+
+const gaMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
+
+if (gaMeasurementId && !/^G-[A-Z0-9]+$/.test(gaMeasurementId)) {
+  throw new Error("NEXT_PUBLIC_GA_MEASUREMENT_ID must be a valid GA4 measurement ID starting with G-.");
+}
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -59,6 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <DynamicSiteChrome>{children}</DynamicSiteChrome>
           </Suspense>
         </div>
+        {gaMeasurementId ? <GoogleAnalytics gaId={gaMeasurementId} /> : null}
       </body>
     </html>
   );

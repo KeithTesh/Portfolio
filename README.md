@@ -31,7 +31,7 @@ The initial schema and Control Center migrations are applied to the linked `prod
 
 1. This workspace tracks the GitHub repository through `origin/main`; push changes to that remote.
 2. Import that GitHub repository in Vercel and keep the default Next.js build settings.
-3. Add `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `AUTH_SECRET`, `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ARCJET_KEY`, and `NEXT_PUBLIC_SITE_URL` to Vercel's Production and Preview environments. Add Resend variables if email notifications are desired.
+3. Add `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `AUTH_SECRET`, `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ARCJET_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_GA_MEASUREMENT_ID` to Vercel's Production and Preview environments. Add Resend variables if email notifications are desired.
 4. Apply migrations to the selected Neon branch before serving the first deployment: `npm run db:migrate`.
 5. Pushes to GitHub will run the workflow in `.github/workflows/ci.yml`; Vercel can automatically build and deploy the connected repository.
 
@@ -45,7 +45,7 @@ The Neon production branch is linked locally through the git-ignored `.neon` fil
 - **Arcjet:** `ARCJET_KEY` must be an Actor key beginning with `ajkey_`. An Arcjet Project key cannot be used by the SDK. Arcjet Shield, login/contact rate limits, and contact bot detection guard the corresponding handlers.
 - **Control Center:** `/admin` includes protected project/article CRUD, media folders and uploads, social drafts and scheduling, contact inbox, content calendar, SEO, site settings, and administrator profile/security. Published database content is served on the public project and article pages.
 - **Cloudinary media:** configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` to enable authenticated uploads and remote deletion. Uploads are limited to supported image, video, and PDF types up to 10 MB.
-- **Analytics:** configure `GA4_PROPERTY_ID`, `GOOGLE_SERVICE_ACCOUNT_CLIENT_EMAIL`, and `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`; grant the service account Analytics Viewer access. Reports come from the Google Analytics Data API; without credentials the CMS shows an explicit disconnected state.
+- **Analytics:** set `NEXT_PUBLIC_GA_MEASUREMENT_ID` to the GA4 Web stream ID (starts with `G-`) to collect page views. Configure `GA4_PROPERTY_ID`, `GOOGLE_SERVICE_ACCOUNT_CLIENT_EMAIL`, and `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`, and grant that service account Analytics Viewer access, to show reports in the CMS.
 - **Social publishing:** drafts and schedule reminders are stored in the CMS. The app does not publish to social networks unless an official platform integration is configured; mark a post published only after publishing it yourself.
 - **SEO and site settings:** metadata, search indexing, profile copy, contact details, and social links are managed from the CMS and used by the public site. Apply the checked-in migrations before running the updated app.
 
