@@ -1040,7 +1040,36 @@ function InboxPanel({
       </div>
       <div className="divide-y divide-[#302843]">{filtered.map((message) => <article key={message.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><button className="min-w-0 text-left" onClick={() => { setSelected(message); if (!message.read) void onMutate(`/api/admin/messages/${message.id}`, "PATCH", { read: true }); }}><div className="flex flex-wrap items-center gap-2"><span className={`h-2 w-2 rounded-full ${message.read ? "bg-[#554a68]" : "bg-[#a477ff]"}`} /><span className="font-semibold">{message.name}</span><span className="text-xs text-[#8f879f]">{message.email}</span></div><p className="mt-1 truncate text-sm text-[#c8c1d4]">{message.subject}</p><p className="mt-1 line-clamp-1 text-xs text-[#8f879f]">{message.message}</p></button><div className="flex items-center justify-between gap-3 sm:justify-end"><time className="shrink-0 text-xs text-[#8f879f]">{formatDate(message.createdAt)}</time><button className="secondary-button !min-h-8 !px-2.5 text-xs" disabled={busy} onClick={() => void onMutate(`/api/admin/messages/${message.id}`, "PATCH", { archived: !archived })}>{archived ? <Inbox size={13} /> : <Archive size={13} />}{archived ? "Restore" : "Archive"}</button><button className="icon-button danger-button" aria-label="Delete message" onClick={() => { if (window.confirm("Permanently delete this message?")) void onMutate(`/api/admin/messages/${message.id}`, "DELETE"); }}><Trash2 size={14} /></button></div></article>)}{!filtered.length && <EmptyState title={archived ? "No archived messages" : "Your inbox is clear"} message={query ? "Try another search." : "Contact form submissions will appear here."} icon={<Inbox size={24} />} />}</div>
     </div>
-    {selected && <EditorModal title={selected.subject} onClose={() => setSelected(null)}><div className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><div><p className="font-semibold">{selected.name}</p><a className="text-[#c5a8ff]" href={`mailto:${selected.email}`}>{selected.email}</a></div><time className="text-xs text-[#8f879f]">{formatDate(selected.createdAt)}</time></div><p className="whitespace-pre-wrap break-words rounded-xl border border-[#302843] bg-[#100c19] p-4 text-sm leading-6 text-[#d3cddd]">{selected.message}</p><a className="primary-button w-full" href={`mailto:${selected.email}?subject=${encodeURIComponent(`Re: ${selected.subject}`)}`}><Mail size={16} /> Reply by email</a></div></EditorModal>}
+    {selected && (
+      <EditorModal title={selected.subject} onClose={() => setSelected(null)}>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div>
+              <p className="font-semibold">{selected.name}</p>
+              <a className="text-[#c5a8ff]" href={`mailto:${selected.email}`}>{selected.email}</a>
+            </div>
+            <time className="text-xs text-[#8f879f]">{formatDate(selected.createdAt)}</time>
+          </div>
+          <p className="whitespace-pre-wrap break-words rounded-xl border border-[#302843] bg-[#100c19] p-4 text-sm leading-6 text-[#d3cddd]">{selected.message}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <a
+              className="primary-button w-full"
+              href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(selected.email)}&su=${encodeURIComponent(`Re: ${selected.subject}`)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Mail size={16} /> Reply in Gmail
+            </a>
+            <a
+              className="secondary-button w-full"
+              href={`mailto:${selected.email}?subject=${encodeURIComponent(`Re: ${selected.subject}`)}`}
+            >
+              <Mail size={16} /> Use default email app
+            </a>
+          </div>
+        </div>
+      </EditorModal>
+    )}
   </>;
 }
 
