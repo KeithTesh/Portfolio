@@ -1,14 +1,34 @@
 import { createSign } from "node:crypto";
 import { NextResponse } from "next/server";
-import { requireAdmin, serverErrorResponse, unauthorizedResponse } from "@/lib/admin-api";
+import { requireAdmin, unauthorizedResponse } from "@/lib/admin-api";
 
-type GoogleTokenResponse = { access_token?: string; error?: string };
 type GoogleReportResponse = {
   rows?: { dimensionValues?: { value?: string }[]; metricValues?: { value?: string }[] }[];
 };
 
+class GoogleProviderError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+    this.name = "GoogleProviderError";
+  }
+}
+
 function base64Url(value: string) {
   return Buffer.from(value).toString("base64url");
+}
+
+function googleErrorMessage(result: unknown) {
+  if (!result || typeof result !== "object" || Array.isArray(result)) return null;
+  const payload = result as Record<string, unknown>;
+  if (typeof payload.error_description === "string") return payload.error_description;
+  if (typeof payload.error === "string") return payload.error;
+  if (!payload.error || typeof payload.error !== "object" || Array.isArray(payload.error)) return null;
+
+  const providerError = payload.error as Record<string, unknown>;
+  const code = typeof providerError.code === "number" ? `HTTP ${providerError.code}` : null;
+  const status = typeof providerError.status === "string" ? providerError.status : null;
+  const message = typeof providerError.message === "string" ? providerError.message : null;
+  return [status, code, message].filter(Boolean).join(": ") || null;
 }
 
 async function createAccessToken(clientEmail: string, privateKey: string) {
@@ -36,11 +56,20 @@ async function createAccessToken(clientEmail: string, privateKey: string) {
     }),
     signal: AbortSignal.timeout(15_000),
   });
-  const tokenResult: unknown = await tokenResponse.json();
-  if (!tokenResponse.ok || !tokenResult || typeof tokenResult !== "object" || !("access_token" in tokenResult) || typeof tokenResult.access_token !== "string") {
-    throw new Error("Google did not issue an analytics access token.");
+  const tokenResult: unknown = await tokenResponse.json().catch(() => null);
+  if (
+    !tokenResponse.ok ||
+    !tokenResult ||
+    typeof tokenResult !== "object" ||
+    !("access_token" in tokenResult) ||
+    typeof tokenResult.access_token !== "string"
+  ) {
+    throw new GoogleProviderError(
+      tokenResponse.status,
+      googleErrorMessage(tokenResult) ?? "Google OAuth did not return an access token.",
+    );
   }
-  return (tokenResult as GoogleTokenResponse).access_token!;
+  return tokenResult.access_token;
 }
 
 async function runReport(accessToken: string, propertyId: string, body: object) {
@@ -56,9 +85,15 @@ async function runReport(accessToken: string, propertyId: string, body: object) 
       signal: AbortSignal.timeout(15_000),
     },
   );
-  const result: unknown = await response.json();
-  if (!response.ok || !result || typeof result !== "object") {
-    throw new Error("Google Analytics did not return a valid report.");
+  const result: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new GoogleProviderError(
+      response.status,
+      googleErrorMessage(result) ?? "Google Analytics returned no error details.",
+    );
+  }
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    throw new Error("Google Analytics returned an invalid report response.");
   }
   return result as GoogleReportResponse;
 }
@@ -114,6 +149,18 @@ export async function GET() {
       topPages,
     });
   } catch (error) {
-    return serverErrorResponse("Could not retrieve the Google Analytics report.", error);
+    if (error instanceof GoogleProviderError) {
+      const message = `Google Analytics request failed (HTTP ${error.status}): ${error.message}`;
+      console.error("Could not retrieve the Google Analytics report.", message);
+      return NextResponse.json({ error: message }, { status: 502 });
+    }
+    console.error(
+      "Could not retrieve the Google Analytics report.",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+    return NextResponse.json(
+      { error: "Google Analytics could not generate the report. Check the Vercel function logs." },
+      { status: 500 },
+    );
   }
 }

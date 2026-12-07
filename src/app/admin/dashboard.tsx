@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { slugify } from "@/lib/slug";
+import { AdminDialogProvider, useAdminDialog } from "./admin-dialog";
 
 type Section =
   | "Overview"
@@ -417,6 +418,14 @@ function SectionHeading({
 }
 
 export function AdminDashboard() {
+  return (
+    <AdminDialogProvider>
+      <AdminDashboardContent />
+    </AdminDialogProvider>
+  );
+}
+
+function AdminDashboardContent() {
   const [activeSection, setActiveSection] = useState<Section>("Overview");
   const [data, setData] = useState<DashboardData>({});
   const [loading, setLoading] = useState(true);
@@ -675,6 +684,7 @@ function ProjectsPanel({
   busy: boolean;
   onMutate: <T>(url: string, method: string, payload?: unknown) => Promise<T | null>;
 }) {
+  const { confirm } = useAdminDialog();
   const [form, setForm] = useState<ProjectForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [slugEdited, setSlugEdited] = useState(false);
@@ -734,7 +744,7 @@ function ProjectsPanel({
           {filtered.map((project) => (
             <article key={project.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{project.title}</h2><StatusBadge value={project.status} /></div><p className="mt-1 line-clamp-2 text-sm text-[#9e96ad]">{project.shortDesc}</p><p className="mt-2 text-xs text-[#81788f]">{project.category} · {project.technologies.join(", ") || "No technologies tagged"}</p></div>
-              <div className="flex shrink-0 gap-2"><button className="secondary-button !min-h-9 !px-3 text-xs" onClick={() => edit(project)}>Edit</button><button disabled={busy} className="icon-button danger-button" aria-label={`Delete ${project.title}`} onClick={() => { if (window.confirm(`Delete “${project.title}”?`)) void onMutate(`/api/admin/projects/${project.id}`, "DELETE"); }}><Trash2 size={16} /></button></div>
+              <div className="flex shrink-0 gap-2"><button className="secondary-button !min-h-9 !px-3 text-xs" onClick={() => edit(project)}>Edit</button><button disabled={busy} className="icon-button danger-button" aria-label={`Delete ${project.title}`} onClick={async () => { if (await confirm({ title: "Delete project?", message: `Delete “${project.title}”? This cannot be undone.`, confirmLabel: "Delete", intent: "danger" })) await onMutate(`/api/admin/projects/${project.id}`, "DELETE"); }}><Trash2 size={16} /></button></div>
             </article>
           ))}
           {!filtered.length && <EmptyState title="No projects found" message={query ? "Try another search." : "Create a project to start adding portfolio work."} />}
@@ -792,6 +802,7 @@ function ArticlesPanel({
   busy: boolean;
   onMutate: <T>(url: string, method: string, payload?: unknown) => Promise<T | null>;
 }) {
+  const { confirm } = useAdminDialog();
   const [form, setForm] = useState<ArticleForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [slugEdited, setSlugEdited] = useState(false);
@@ -835,7 +846,7 @@ function ArticlesPanel({
       <div className="glass overflow-hidden rounded-2xl">
         <div className="flex flex-col gap-3 border-b border-[#302843] p-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-[#aaa2b9]">{articles.length} articles</p><label className="relative block w-full sm:max-w-xs"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8f879f]" /><input className="admin-input !min-h-10 !pl-9" placeholder="Search articles" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
         <div className="divide-y divide-[#302843]">
-          {filtered.map((article) => <article key={article.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{article.title}</h2><StatusBadge value={article.status} /></div><p className="mt-1 line-clamp-2 text-sm text-[#9e96ad]">{article.excerpt || "No excerpt set."}</p><p className="mt-2 text-xs text-[#81788f]">{article.category || "Uncategorized"} · Updated {formatDate(article.updatedAt)}</p></div><div className="flex shrink-0 gap-2"><button className="secondary-button !min-h-9 !px-3 text-xs" onClick={() => edit(article)}>Edit</button><button disabled={busy} className="icon-button danger-button" aria-label={`Delete ${article.title}`} onClick={() => { if (window.confirm(`Delete “${article.title}”?`)) void onMutate(`/api/admin/blog/${article.id}`, "DELETE"); }}><Trash2 size={16} /></button></div></article>)}
+          {filtered.map((article) => <article key={article.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{article.title}</h2><StatusBadge value={article.status} /></div><p className="mt-1 line-clamp-2 text-sm text-[#9e96ad]">{article.excerpt || "No excerpt set."}</p><p className="mt-2 text-xs text-[#81788f]">{article.category || "Uncategorized"} · Updated {formatDate(article.updatedAt)}</p></div><div className="flex shrink-0 gap-2"><button className="secondary-button !min-h-9 !px-3 text-xs" onClick={() => edit(article)}>Edit</button><button disabled={busy} className="icon-button danger-button" aria-label={`Delete ${article.title}`} onClick={async () => { if (await confirm({ title: "Delete article?", message: `Delete “${article.title}”? This cannot be undone.`, confirmLabel: "Delete", intent: "danger" })) await onMutate(`/api/admin/blog/${article.id}`, "DELETE"); }}><Trash2 size={16} /></button></div></article>)}
           {!filtered.length && <EmptyState title="No articles found" message={query ? "Try another search." : "No articles yet. Draft content here when you are ready."} />}
         </div>
       </div>
@@ -880,6 +891,7 @@ function MediaPanel({
   setError: (value: string) => void;
   setNotice: (value: string) => void;
 }) {
+  const { confirm, prompt } = useAdminDialog();
   const [folderId, setFolderId] = useState("");
   const [uploading, setUploading] = useState(false);
   const [creatingFolder, setCreatingFolder] = useState(false);
@@ -905,7 +917,13 @@ function MediaPanel({
   }
 
   async function createFolder() {
-    const name = window.prompt("Name your media folder");
+    const name = await prompt({
+      title: "Create a media folder",
+      message: "Choose a name to organize your uploaded files.",
+      fieldLabel: "Folder name",
+      placeholder: "e.g. Portfolio images",
+      submitLabel: "Create folder",
+    });
     if (!name?.trim()) return;
     setCreatingFolder(true);
     try {
@@ -920,7 +938,12 @@ function MediaPanel({
   }
 
   async function deleteAsset(asset: MediaAsset) {
-    if (!window.confirm(`Delete “${asset.name}” from the media library and storage?`)) return;
+    if (!await confirm({
+      title: "Delete media file?",
+      message: `Delete “${asset.name}” from the media library and storage? This cannot be undone.`,
+      confirmLabel: "Delete",
+      intent: "danger",
+    })) return;
     try {
       await requestJson(`/api/admin/media/${asset.id}`, { method: "DELETE" });
       setNotice("Media deleted.");
@@ -934,7 +957,7 @@ function MediaPanel({
     <>
       <SectionHeading eyebrow="Assets" title="Media library" description="Store portfolio images and files in Cloudinary, and organize them into folders." action={<div className="flex flex-wrap gap-2"><button className="secondary-button" disabled={creatingFolder} onClick={() => void createFolder()}><Plus size={16} /> New folder</button><label className={`primary-button cursor-pointer ${uploading ? "pointer-events-none opacity-60" : ""}`}><input className="sr-only" type="file" accept="image/*,video/mp4,video/webm,application/pdf" disabled={uploading} onChange={(event) => { void upload(event.target.files?.[0]); event.currentTarget.value = ""; }} />{uploading ? <LoaderCircle className="animate-spin" size={16} /> : <Upload size={16} />}{uploading ? "Uploading…" : "Upload file"}</label></div>} />
       {!media?.cloudinary.configured && <div className="mb-4 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm leading-6 text-amber-100"><strong>Cloudinary is not connected.</strong> Add <code>CLOUDINARY_CLOUD_NAME</code>, <code>CLOUDINARY_API_KEY</code>, and <code>CLOUDINARY_API_SECRET</code> to enable uploads. Existing library records remain available.</div>}
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1"><button onClick={() => setFolderId("")} className={`secondary-button !min-h-9 shrink-0 !px-3 text-xs ${!folderId ? "!border-[#7045b5] !text-white" : ""}`}>All files ({media?.assets.length ?? 0})</button>{media?.folders.map((folder) => <span key={folder.id} className="group relative flex shrink-0"><button onClick={() => setFolderId(folder.id)} className={`secondary-button !min-h-9 !px-3 text-xs ${folderId === folder.id ? "!border-[#7045b5] !text-white" : ""}`}>{folder.name} ({folder._count.assets})</button><button aria-label={`Delete ${folder.name} folder`} onClick={async () => { if (!window.confirm(`Delete folder “${folder.name}”? Files will be kept.`)) return; try { await requestJson(`/api/admin/media/folders/${folder.id}`, { method: "DELETE" }); onRefresh(); } catch (folderError) { setError(folderError instanceof Error ? folderError.message : "Could not delete folder."); } }} className="ml-1 rounded-lg px-2 text-[#aaa2b9] hover:bg-rose-500/10 hover:text-rose-200"><X size={14} /></button></span>)}</div>
+      <div className="mb-4 flex gap-2 overflow-x-auto pb-1"><button onClick={() => setFolderId("")} className={`secondary-button !min-h-9 shrink-0 !px-3 text-xs ${!folderId ? "!border-[#7045b5] !text-white" : ""}`}>All files ({media?.assets.length ?? 0})</button>{media?.folders.map((folder) => <span key={folder.id} className="group relative flex shrink-0"><button onClick={() => setFolderId(folder.id)} className={`secondary-button !min-h-9 !px-3 text-xs ${folderId === folder.id ? "!border-[#7045b5] !text-white" : ""}`}>{folder.name} ({folder._count.assets})</button><button aria-label={`Delete ${folder.name} folder`} onClick={async () => { if (!await confirm({ title: "Delete folder?", message: `Delete “${folder.name}”? Its files will be kept.`, confirmLabel: "Delete folder", intent: "danger" })) return; try { await requestJson(`/api/admin/media/folders/${folder.id}`, { method: "DELETE" }); onRefresh(); } catch (folderError) { setError(folderError instanceof Error ? folderError.message : "Could not delete folder."); } }} className="ml-1 rounded-lg px-2 text-[#aaa2b9] hover:bg-rose-500/10 hover:text-rose-200"><X size={14} /></button></span>)}</div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {assets.map((asset) => <article key={asset.id} className="glass min-w-0 overflow-hidden rounded-2xl">
           {asset.mimeType.startsWith("image/") ? <a href={asset.url} target="_blank" rel="noreferrer" className="relative block aspect-[16/10] bg-black/30"><Image src={asset.url} alt={asset.alt ?? asset.name} fill unoptimized sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw" className="object-cover" /></a> : <a href={asset.url} target="_blank" rel="noreferrer" className="grid aspect-[16/10] place-items-center bg-black/20 text-[#c5a8ff]"><FileImage size={34} /></a>}
@@ -960,6 +983,7 @@ function SocialPanel({
   busy: boolean;
   onMutate: <T>(url: string, method: string, payload?: unknown) => Promise<T | null>;
 }) {
+  const { confirm } = useAdminDialog();
   const platforms = useMemo(() => social?.platforms ?? [], [social?.platforms]);
   const [platform, setPlatform] = useState("");
   const [caption, setCaption] = useState("");
@@ -997,7 +1021,7 @@ function SocialPanel({
           <div className="mt-5 border-t border-[#302843] pt-4"><p className="text-xs font-semibold uppercase tracking-wide text-[#9991a9]">Publishing connections</p><div className="mt-3 flex flex-wrap gap-2">{platforms.map((item) => <span key={item.id} className="inline-flex items-center gap-2 rounded-full border border-[#403552] px-3 py-1.5 text-xs"><span>{item.name}</span><StatusBadge value={item.status} /></span>)}</div></div>
         </section>
         <section className="glass min-w-0 rounded-2xl p-5 sm:p-6"><div className="flex items-center justify-between"><h2 className="font-bold">Drafts and schedule</h2><span className="text-xs text-[#9991a9]">{social?.posts.length ?? 0} posts</span></div>
-          <div className="mt-4 space-y-3">{social?.posts.map((post) => <article key={post.id} className="rounded-xl border border-[#302843] bg-[#100c19]/50 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{post.platform.name}</p><StatusBadge value={post.status} /></div><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-[#c4bdcf]">{post.caption}</p>{post.hashtags.length > 0 && <p className="mt-2 break-words text-xs text-[#a477ff]">{post.hashtags.map((tag) => tag.startsWith("#") ? tag : `#${tag}`).join(" ")}</p>}<div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#302843] pt-3"><span className="text-xs text-[#8f879f]">{post.scheduledAt ? `Reminder: ${formatDate(post.scheduledAt)}` : post.publishedAt ? `Marked published: ${formatDate(post.publishedAt)}` : "Saved draft"}</span><div className="flex gap-2">{post.status !== "PUBLISHED" && <button className="secondary-button !min-h-8 !px-2.5 text-xs" disabled={busy} title="Use only after publishing manually on the platform" onClick={() => { if (window.confirm("Confirm that you have published this post on the selected platform?")) void onMutate(`/api/admin/social-posts/${post.id}`, "PATCH", { status: "PUBLISHED", publishedAt: new Date().toISOString() }); }}>Mark manually published</button>}<button className="icon-button danger-button" aria-label="Delete social draft" onClick={() => { if (window.confirm("Delete this social post?")) void onMutate(`/api/admin/social-posts/${post.id}`, "DELETE"); }}><Trash2 size={14} /></button></div></div></article>)}</div>
+          <div className="mt-4 space-y-3">{social?.posts.map((post) => <article key={post.id} className="rounded-xl border border-[#302843] bg-[#100c19]/50 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{post.platform.name}</p><StatusBadge value={post.status} /></div><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-[#c4bdcf]">{post.caption}</p>{post.hashtags.length > 0 && <p className="mt-2 break-words text-xs text-[#a477ff]">{post.hashtags.map((tag) => tag.startsWith("#") ? tag : `#${tag}`).join(" ")}</p>}<div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#302843] pt-3"><span className="text-xs text-[#8f879f]">{post.scheduledAt ? `Reminder: ${formatDate(post.scheduledAt)}` : post.publishedAt ? `Marked published: ${formatDate(post.publishedAt)}` : "Saved draft"}</span><div className="flex gap-2">{post.status !== "PUBLISHED" && <button className="secondary-button !min-h-8 !px-2.5 text-xs" disabled={busy} title="Use only after publishing manually on the platform" onClick={async () => { if (await confirm({ title: "Mark this post as published?", message: "Confirm that you have already published this post on the selected platform.", confirmLabel: "Mark published" })) await onMutate(`/api/admin/social-posts/${post.id}`, "PATCH", { status: "PUBLISHED", publishedAt: new Date().toISOString() }); }}>Mark manually published</button>}<button className="icon-button danger-button" aria-label="Delete social draft" onClick={async () => { if (await confirm({ title: "Delete social draft?", message: "This will permanently remove the saved draft.", confirmLabel: "Delete", intent: "danger" })) await onMutate(`/api/admin/social-posts/${post.id}`, "DELETE"); }}><Trash2 size={14} /></button></div></div></article>)}</div>
           {!social?.posts.length && <EmptyState title="No posts yet" message="Saved captions and scheduled reminders will appear here." icon={<Send size={24} />} />}
         </section>
       </div>
@@ -1026,6 +1050,7 @@ function InboxPanel({
   busy: boolean;
   onMutate: <T>(url: string, method: string, payload?: unknown) => Promise<T | null>;
 }) {
+  const { confirm } = useAdminDialog();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Message | null>(null);
   const [archived, setArchived] = useState(false);
@@ -1038,7 +1063,7 @@ function InboxPanel({
         <div className="flex gap-2"><button onClick={() => setArchived(false)} className={`secondary-button !min-h-9 !px-3 text-xs ${!archived ? "!border-[#7045b5]" : ""}`}>Inbox</button><button onClick={() => setArchived(true)} className={`secondary-button !min-h-9 !px-3 text-xs ${archived ? "!border-[#7045b5]" : ""}`}>Archived</button></div>
         <label className="relative block w-full sm:max-w-xs"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8f879f]" /><input className="admin-input !min-h-10 !pl-9" placeholder="Search messages" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       </div>
-      <div className="divide-y divide-[#302843]">{filtered.map((message) => <article key={message.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><button className="min-w-0 text-left" onClick={() => { setSelected(message); if (!message.read) void onMutate(`/api/admin/messages/${message.id}`, "PATCH", { read: true }); }}><div className="flex flex-wrap items-center gap-2"><span className={`h-2 w-2 rounded-full ${message.read ? "bg-[#554a68]" : "bg-[#a477ff]"}`} /><span className="font-semibold">{message.name}</span><span className="text-xs text-[#8f879f]">{message.email}</span></div><p className="mt-1 truncate text-sm text-[#c8c1d4]">{message.subject}</p><p className="mt-1 line-clamp-1 text-xs text-[#8f879f]">{message.message}</p></button><div className="flex items-center justify-between gap-3 sm:justify-end"><time className="shrink-0 text-xs text-[#8f879f]">{formatDate(message.createdAt)}</time><button className="secondary-button !min-h-8 !px-2.5 text-xs" disabled={busy} onClick={() => void onMutate(`/api/admin/messages/${message.id}`, "PATCH", { archived: !archived })}>{archived ? <Inbox size={13} /> : <Archive size={13} />}{archived ? "Restore" : "Archive"}</button><button className="icon-button danger-button" aria-label="Delete message" onClick={() => { if (window.confirm("Permanently delete this message?")) void onMutate(`/api/admin/messages/${message.id}`, "DELETE"); }}><Trash2 size={14} /></button></div></article>)}{!filtered.length && <EmptyState title={archived ? "No archived messages" : "Your inbox is clear"} message={query ? "Try another search." : "Contact form submissions will appear here."} icon={<Inbox size={24} />} />}</div>
+      <div className="divide-y divide-[#302843]">{filtered.map((message) => <article key={message.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><button className="min-w-0 text-left" onClick={() => { setSelected(message); if (!message.read) void onMutate(`/api/admin/messages/${message.id}`, "PATCH", { read: true }); }}><div className="flex flex-wrap items-center gap-2"><span className={`h-2 w-2 rounded-full ${message.read ? "bg-[#554a68]" : "bg-[#a477ff]"}`} /><span className="font-semibold">{message.name}</span><span className="text-xs text-[#8f879f]">{message.email}</span></div><p className="mt-1 truncate text-sm text-[#c8c1d4]">{message.subject}</p><p className="mt-1 line-clamp-1 text-xs text-[#8f879f]">{message.message}</p></button><div className="flex items-center justify-between gap-3 sm:justify-end"><time className="shrink-0 text-xs text-[#8f879f]">{formatDate(message.createdAt)}</time><button className="secondary-button !min-h-8 !px-2.5 text-xs" disabled={busy} onClick={() => void onMutate(`/api/admin/messages/${message.id}`, "PATCH", { archived: !archived })}>{archived ? <Inbox size={13} /> : <Archive size={13} />}{archived ? "Restore" : "Archive"}</button><button className="icon-button danger-button" aria-label="Delete message" onClick={async () => { if (await confirm({ title: "Delete message?", message: "Permanently delete this message? This cannot be undone.", confirmLabel: "Delete", intent: "danger" })) await onMutate(`/api/admin/messages/${message.id}`, "DELETE"); }}><Trash2 size={14} /></button></div></article>)}{!filtered.length && <EmptyState title={archived ? "No archived messages" : "Your inbox is clear"} message={query ? "Try another search." : "Contact form submissions will appear here."} icon={<Inbox size={24} />} />}</div>
     </div>
     {selected && (
       <EditorModal title={selected.subject} onClose={() => setSelected(null)}>
