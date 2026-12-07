@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import Image from "next/image";
 import {
@@ -12,6 +12,7 @@ import {
   FileImage,
   FolderKanban,
   Globe2,
+  Info,
   ImagePlus,
   Inbox,
   LayoutDashboard,
@@ -29,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { slugify } from "@/lib/slug";
 
 type Section =
   | "Overview"
@@ -279,15 +281,6 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return result as T;
 }
 
-function slugFromTitle(value: string) {
-  return value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
 function splitList(value: string) {
   return value.split(",").map((item) => item.trim()).filter(Boolean);
 }
@@ -320,8 +313,18 @@ function StatusBadge({ value }: { value: string }) {
   );
 }
 
+function FieldLabel({ label, hint }: { label: string; hint?: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {label}
+      {hint && <Info size={14} aria-hidden="true" className="shrink-0 cursor-help text-[#9b8cb5]" />}
+    </span>
+  );
+}
+
 function Field({
   label,
+  hint,
   value,
   onChange,
   placeholder,
@@ -329,15 +332,18 @@ function Field({
   required = false,
 }: {
   label: string;
+  hint?: string;
   value: string | number;
   onChange: (value: string) => void;
   placeholder?: string;
   type?: string;
   required?: boolean;
 }) {
+  const hintId = useId();
+
   return (
-    <label className="block min-w-0 space-y-2 text-sm text-[#c8c1d4]">
-      <span>{label}</span>
+    <label title={hint} className="block min-w-0 space-y-2 text-sm text-[#c8c1d4]">
+      <FieldLabel label={label} hint={hint} />
       <input
         className="admin-input"
         type={type}
@@ -345,34 +351,44 @@ function Field({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         required={required}
+        title={hint}
+        aria-describedby={hint ? hintId : undefined}
       />
+      {hint && <span id={hintId} className="sr-only">{hint}</span>}
     </label>
   );
 }
 
 function TextArea({
   label,
+  hint,
   value,
   onChange,
   rows = 4,
   placeholder,
 }: {
   label: string;
+  hint?: string;
   value: string;
   onChange: (value: string) => void;
   rows?: number;
   placeholder?: string;
 }) {
+  const hintId = useId();
+
   return (
-    <label className="block min-w-0 space-y-2 text-sm text-[#c8c1d4]">
-      <span>{label}</span>
+    <label title={hint} className="block min-w-0 space-y-2 text-sm text-[#c8c1d4]">
+      <FieldLabel label={label} hint={hint} />
       <textarea
         className="admin-input resize-y"
         rows={rows}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
+        title={hint}
+        aria-describedby={hint ? hintId : undefined}
       />
+      {hint && <span id={hintId} className="sr-only">{hint}</span>}
     </label>
   );
 }
@@ -661,11 +677,13 @@ function ProjectsPanel({
 }) {
   const [form, setForm] = useState<ProjectForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [slugEdited, setSlugEdited] = useState(false);
   const [query, setQuery] = useState("");
   const filtered = projects.filter((project) => `${project.title} ${project.category}`.toLowerCase().includes(query.toLowerCase()));
   const setField = (key: keyof ProjectForm, value: string | boolean) => setForm((current) => current ? { ...current, [key]: value } : current);
 
   function edit(project: Project) {
+    setSlugEdited(false);
     setEditingId(project.id);
     setForm({
       ...emptyProject,
@@ -685,6 +703,12 @@ function ProjectsPanel({
     });
   }
 
+  function changeTitle(value: string) {
+    setForm((current) => current
+      ? { ...current, title: value, slug: slugEdited ? current.slug : slugify(value) }
+      : current);
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form) return;
@@ -695,12 +719,12 @@ function ProjectsPanel({
       embedEnabled: false,
     };
     const result = await onMutate(editingId ? `/api/admin/projects/${editingId}` : "/api/admin/projects", editingId ? "PATCH" : "POST", payload);
-    if (result) { setForm(null); setEditingId(null); }
+    if (result) { setForm(null); setEditingId(null); setSlugEdited(false); }
   }
 
   return (
     <>
-      <SectionHeading eyebrow="Portfolio" title="Projects" description="Manage the case studies and work shown on your portfolio." action={<button className="primary-button" onClick={() => { setEditingId(null); setForm({ ...emptyProject }); }}><Plus size={16} /> New project</button>} />
+      <SectionHeading eyebrow="Portfolio" title="Projects" description="Manage the case studies and work shown on your portfolio." action={<button className="primary-button" onClick={() => { setEditingId(null); setSlugEdited(false); setForm({ ...emptyProject }); }}><Plus size={16} /> New project</button>} />
       <div className="glass overflow-hidden rounded-2xl">
         <div className="flex flex-col gap-3 border-b border-[#302843] p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-[#aaa2b9]">{projects.length} projects · {projects.filter((item) => item.status === "DRAFT").length} drafts</p>
@@ -717,25 +741,41 @@ function ProjectsPanel({
         </div>
       </div>
       {form && (
-        <EditorModal title={editingId ? "Edit project" : "Create project"} onClose={() => { setForm(null); setEditingId(null); }}>
+        <EditorModal title={editingId ? "Edit project" : "Create project"} onClose={() => { setForm(null); setEditingId(null); setSlugEdited(false); }}>
           <form onSubmit={save} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field required label="Project title" value={form.title} onChange={(value) => { setField("title", value); if (!editingId) setField("slug", slugFromTitle(value)); }} />
-              <Field required label="URL slug" value={form.slug} onChange={(value) => setField("slug", slugFromTitle(value))} />
-              <Field required label="Category" value={form.category} onChange={(value) => setField("category", value)} />
-              <label className="block space-y-2 text-sm text-[#c8c1d4]">Status<select className="admin-input" value={form.status} onChange={(event) => setField("status", event.target.value)}><StatusOptions /></select></label>
-              <Field label="Cover image URL" value={form.coverImage} onChange={(value) => setField("coverImage", value)} />
-              <Field label="Live demo URL" value={form.demoUrl} onChange={(value) => setField("demoUrl", value)} />
-              <Field label="Repository URL" value={form.githubUrl} onChange={(value) => setField("githubUrl", value)} />
-              <Field label="Technologies (comma separated)" value={form.technologies} onChange={(value) => setField("technologies", value)} />
+              <Field required label="Project title" hint="The name displayed on the project card and detail page." value={form.title} onChange={changeTitle} />
+              <Field required label="URL slug" hint="The project URL ending. It follows the title automatically until you edit this field." value={form.slug} onChange={(value) => { setSlugEdited(true); setField("slug", slugify(value)); }} />
+              <Field required label="Category" hint="A short grouping label, such as Web App or Data Engineering." value={form.category} onChange={(value) => setField("category", value)} />
+              <label title="Drafts stay private. Published projects appear on your public portfolio." className="block space-y-2 text-sm text-[#c8c1d4]">
+                <FieldLabel label="Status" hint="Drafts stay private. Published projects appear on your public portfolio." />
+                <select className="admin-input" value={form.status} onChange={(event) => setField("status", event.target.value)} title="Drafts stay private. Published projects appear on your public portfolio." aria-describedby="project-status-hint"><StatusOptions /></select>
+                <span id="project-status-hint" className="sr-only">Drafts stay private. Published projects appear on your public portfolio.</span>
+              </label>
+              <Field label="Cover image URL" hint="An image URL used for the project card and detail page." value={form.coverImage} onChange={(value) => setField("coverImage", value)} />
+              <Field label="Live demo URL" hint="Link to the deployed version people can try." value={form.demoUrl} onChange={(value) => setField("demoUrl", value)} />
+              <Field label="Repository URL" hint="Link to the source repository for this project." value={form.githubUrl} onChange={(value) => setField("githubUrl", value)} />
+              <Field label="Technologies (comma separated)" hint="List the main tools or languages, separated by commas." value={form.technologies} onChange={(value) => setField("technologies", value)} />
             </div>
-            <TextArea label="Short description" rows={3} value={form.shortDesc} onChange={(value) => setField("shortDesc", value)} />
-            <TextArea label="Full description" rows={4} value={form.fullDesc} onChange={(value) => setField("fullDesc", value)} />
-            <div className="grid gap-4 sm:grid-cols-2"><TextArea label="Problem" value={form.problem} onChange={(value) => setField("problem", value)} /><TextArea label="Solution" value={form.solution} onChange={(value) => setField("solution", value)} /></div>
-            <TextArea label="Features (comma separated)" rows={2} value={form.features} onChange={(value) => setField("features", value)} />
-            <div className="grid gap-4 sm:grid-cols-2">            <Field label="SEO title" value={form.seoTitle} onChange={(value) => setField("seoTitle", value)} /><Field label="SEO description" value={form.seoDescription} onChange={(value) => setField("seoDescription", value)} /><Field label="Canonical URL" type="url" value={form.canonicalUrl} onChange={(value) => setField("canonicalUrl", value)} /><Field label="Open Graph image URL" type="url" value={form.openGraphImage} onChange={(value) => setField("openGraphImage", value)} /></div>
-            <label className="flex items-center gap-2 text-sm text-[#c8c1d4]"><input type="checkbox" checked={form.featured} onChange={(event) => setField("featured", event.target.checked)} /> Feature this project</label>
-            <FormActions busy={busy} onCancel={() => { setForm(null); setEditingId(null); }} />
+            <TextArea label="Short description" hint="A concise summary shown on the project card." rows={3} value={form.shortDesc} onChange={(value) => setField("shortDesc", value)} />
+            <TextArea label="Full description" hint="The complete project overview shown on its detail page." rows={4} value={form.fullDesc} onChange={(value) => setField("fullDesc", value)} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextArea label="Problem" hint="Describe the need or challenge this project addressed." value={form.problem} onChange={(value) => setField("problem", value)} />
+              <TextArea label="Solution" hint="Explain how the project addressed that challenge." value={form.solution} onChange={(value) => setField("solution", value)} />
+            </div>
+            <TextArea label="Features (comma separated)" hint="List notable features, separated by commas." rows={2} value={form.features} onChange={(value) => setField("features", value)} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="SEO title" hint="The title search engines and link previews should use." value={form.seoTitle} onChange={(value) => setField("seoTitle", value)} />
+              <Field label="SEO description" hint="A short search-result and sharing summary for this project." value={form.seoDescription} onChange={(value) => setField("seoDescription", value)} />
+              <Field label="Canonical URL" hint="Use only if this content's preferred public URL differs from its normal project URL." type="url" value={form.canonicalUrl} onChange={(value) => setField("canonicalUrl", value)} />
+              <Field label="Open Graph image URL" hint="The image shown when this project link is shared." type="url" value={form.openGraphImage} onChange={(value) => setField("openGraphImage", value)} />
+            </div>
+            <label title="Show this project in featured areas of the portfolio." className="flex items-center gap-2 text-sm text-[#c8c1d4]">
+              <input type="checkbox" checked={form.featured} onChange={(event) => setField("featured", event.target.checked)} aria-describedby="project-featured-hint" />
+              <FieldLabel label="Feature this project" hint="Show this project in featured areas of the portfolio." />
+              <span id="project-featured-hint" className="sr-only">Show this project in featured areas of the portfolio.</span>
+            </label>
+            <FormActions busy={busy} onCancel={() => { setForm(null); setEditingId(null); setSlugEdited(false); }} />
           </form>
         </EditorModal>
       )}
@@ -754,11 +794,13 @@ function ArticlesPanel({
 }) {
   const [form, setForm] = useState<ArticleForm | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [slugEdited, setSlugEdited] = useState(false);
   const [query, setQuery] = useState("");
   const filtered = articles.filter((article) => `${article.title} ${article.category}`.toLowerCase().includes(query.toLowerCase()));
   const setField = (key: keyof ArticleForm, value: string | number) => setForm((current) => current ? { ...current, [key]: value } : current);
 
   function edit(article: Article) {
+    setSlugEdited(false);
     setEditingId(article.id);
     setForm({
       ...emptyArticle,
@@ -773,17 +815,23 @@ function ArticlesPanel({
     });
   }
 
+  function changeTitle(value: string) {
+    setForm((current) => current
+      ? { ...current, title: value, slug: slugEdited ? current.slug : slugify(value) }
+      : current);
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form) return;
     const payload = { ...form, tags: splitList(form.tags) };
     const result = await onMutate(editingId ? `/api/admin/blog/${editingId}` : "/api/admin/blog", editingId ? "PATCH" : "POST", payload);
-    if (result) { setForm(null); setEditingId(null); }
+    if (result) { setForm(null); setEditingId(null); setSlugEdited(false); }
   }
 
   return (
     <>
-      <SectionHeading eyebrow="Publishing" title="Articles" description="Draft, publish, and optimize articles. Nothing is published until you choose a published status." action={<button className="primary-button" onClick={() => { setEditingId(null); setForm({ ...emptyArticle }); }}><Plus size={16} /> Write article</button>} />
+      <SectionHeading eyebrow="Publishing" title="Articles" description="Draft, publish, and optimize articles. Nothing is published until you choose a published status." action={<button className="primary-button" onClick={() => { setEditingId(null); setSlugEdited(false); setForm({ ...emptyArticle }); }}><Plus size={16} /> Write article</button>} />
       <div className="glass overflow-hidden rounded-2xl">
         <div className="flex flex-col gap-3 border-b border-[#302843] p-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-[#aaa2b9]">{articles.length} articles</p><label className="relative block w-full sm:max-w-xs"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8f879f]" /><input className="admin-input !min-h-10 !pl-9" placeholder="Search articles" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
         <div className="divide-y divide-[#302843]">
@@ -791,13 +839,30 @@ function ArticlesPanel({
           {!filtered.length && <EmptyState title="No articles found" message={query ? "Try another search." : "No articles yet. Draft content here when you are ready."} />}
         </div>
       </div>
-      {form && <EditorModal title={editingId ? "Edit article" : "Write an article"} onClose={() => { setForm(null); setEditingId(null); }}>
+      {form && <EditorModal title={editingId ? "Edit article" : "Write an article"} onClose={() => { setForm(null); setEditingId(null); setSlugEdited(false); }}>
         <form onSubmit={save} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2"><Field required label="Title" value={form.title} onChange={(value) => { setField("title", value); if (!editingId) setField("slug", slugFromTitle(value)); }} /><Field required label="URL slug" value={form.slug} onChange={(value) => setField("slug", slugFromTitle(value))} /><Field label="Category" value={form.category} onChange={(value) => setField("category", value)} /><label className="block space-y-2 text-sm text-[#c8c1d4]">Status<select className="admin-input" value={form.status} onChange={(event) => setField("status", event.target.value)}><StatusOptions /></select></label><Field label="Cover image URL" value={form.coverImage} onChange={(value) => setField("coverImage", value)} /><Field label="Tags (comma separated)" value={form.tags} onChange={(value) => setField("tags", value)} /><Field label="Reading time (minutes)" type="number" value={form.readingTime} onChange={(value) => setField("readingTime", Number(value))} /></div>
-          <TextArea label="Excerpt" rows={3} value={form.excerpt} onChange={(value) => setField("excerpt", value)} />
-          <TextArea label="Article content (plain text / Markdown)" rows={12} value={form.content} onChange={(value) => setField("content", value)} />
-          <div className="grid gap-4 sm:grid-cols-2"><Field label="SEO title" value={form.seoTitle} onChange={(value) => setField("seoTitle", value)} /><Field label="SEO description" value={form.seoDescription} onChange={(value) => setField("seoDescription", value)} /><Field label="Canonical URL" type="url" value={form.canonicalUrl} onChange={(value) => setField("canonicalUrl", value)} /><Field label="Open Graph image URL" type="url" value={form.openGraphImage} onChange={(value) => setField("openGraphImage", value)} /></div>
-          <FormActions busy={busy} onCancel={() => { setForm(null); setEditingId(null); }} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field required label="Title" hint="The article heading shown on its page and in the article list." value={form.title} onChange={changeTitle} />
+            <Field required label="URL slug" hint="The article URL ending. It follows the title automatically until you edit this field." value={form.slug} onChange={(value) => { setSlugEdited(true); setField("slug", slugify(value)); }} />
+            <Field label="Category" hint="A topic or grouping label for this article." value={form.category} onChange={(value) => setField("category", value)} />
+            <label title="Drafts stay private. Published articles appear on your public blog." className="block space-y-2 text-sm text-[#c8c1d4]">
+              <FieldLabel label="Status" hint="Drafts stay private. Published articles appear on your public blog." />
+              <select className="admin-input" value={form.status} onChange={(event) => setField("status", event.target.value)} title="Drafts stay private. Published articles appear on your public blog." aria-describedby="article-status-hint"><StatusOptions /></select>
+              <span id="article-status-hint" className="sr-only">Drafts stay private. Published articles appear on your public blog.</span>
+            </label>
+            <Field label="Cover image URL" hint="An image used at the top of the article and in previews." value={form.coverImage} onChange={(value) => setField("coverImage", value)} />
+            <Field label="Tags (comma separated)" hint="Add topic labels, separated by commas." value={form.tags} onChange={(value) => setField("tags", value)} />
+            <Field label="Reading time (minutes)" hint="The estimated number of minutes to read this article." type="number" value={form.readingTime} onChange={(value) => setField("readingTime", Number(value))} />
+          </div>
+          <TextArea label="Excerpt" hint="A brief summary shown in the article list and previews." rows={3} value={form.excerpt} onChange={(value) => setField("excerpt", value)} />
+          <TextArea label="Article content (plain text / Markdown)" hint="Write the article body. Markdown formatting is supported." rows={12} value={form.content} onChange={(value) => setField("content", value)} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="SEO title" hint="The title search engines and link previews should use." value={form.seoTitle} onChange={(value) => setField("seoTitle", value)} />
+            <Field label="SEO description" hint="A short search-result and sharing summary for this article." value={form.seoDescription} onChange={(value) => setField("seoDescription", value)} />
+            <Field label="Canonical URL" hint="Use only if this content's preferred public URL differs from its normal article URL." type="url" value={form.canonicalUrl} onChange={(value) => setField("canonicalUrl", value)} />
+            <Field label="Open Graph image URL" hint="The image shown when this article link is shared." type="url" value={form.openGraphImage} onChange={(value) => setField("openGraphImage", value)} />
+          </div>
+          <FormActions busy={busy} onCancel={() => { setForm(null); setEditingId(null); setSlugEdited(false); }} />
         </form>
       </EditorModal>}
     </>
