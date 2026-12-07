@@ -24,7 +24,7 @@ export default function Home() {
             <a href={`mailto:${profile.email}`} className="flex items-center gap-2 hover:text-white"><Mail size={16}/> Email</a>
           </div>
         </div>
-        <div className="relative"><div className="absolute inset-[18%] rounded-full bg-[#7045b5]/20 blur-[70px]" /><EnergySphere /></div>
+        <div className="relative min-w-0"><div className="absolute inset-[18%] rounded-full bg-[#7045b5]/20 blur-[70px]" /><EnergySphere /></div>
       </section>
 
       <section className="section pt-20">

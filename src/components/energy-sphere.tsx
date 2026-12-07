@@ -1,9 +1,19 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Canvas } from "@react-three/fiber";
-import { Float, Sparkles } from "@react-three/drei";
+import { Canvas, useThree } from "@react-three/fiber";
+import { Float, PerspectiveCamera, Sparkles } from "@react-three/drei";
 import { useState } from "react";
+import { MathUtils } from "three";
+
+function ResponsiveCamera() {
+  const { width, height } = useThree(({ size }) => size);
+  const aspect = width && height ? width / height : 1;
+  const halfHeight = 3.1 * Math.max(1, 1 / aspect);
+  const fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / 6));
+
+  return <PerspectiveCamera makeDefault position={[0, 0, 6]} fov={fov} />;
+}
 
 function Core() {
   return (
@@ -29,8 +39,9 @@ export const EnergySphere = dynamic(async () => {
     const [ready, setReady] = useState(true);
     if (!ready) return null;
     return (
-      <div className="h-[280px] w-full sm:h-[360px] lg:h-[520px]" onContextMenu={() => setReady(false)}>
-        <Canvas camera={{ position: [0, 0, 6], fov: 38 }} dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }}>
+      <div className="h-[280px] w-full min-w-0 sm:h-[360px] lg:h-[520px]" onContextMenu={() => setReady(false)}>
+        <Canvas dpr={[1, 1.5]} gl={{ alpha: true, antialias: true }}>
+          <ResponsiveCamera />
           <ambientLight intensity={0.8} />
           <pointLight position={[4, 4, 4]} color="#c5a8ff" intensity={20} />
           <pointLight position={[-4, -2, 2]} color="#7045b5" intensity={12} />
