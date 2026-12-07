@@ -1,0 +1,17 @@
+import { Code2, Mail } from "lucide-react";
+import { profile } from "@/data/portfolio";
+
+export function Footer() {
+  return (
+    <footer className="border-t border-[#302843]/70">
+      <div className="mx-auto flex max-w-[1180px] flex-col gap-6 px-6 py-10 md:flex-row md:items-center md:justify-between">
+        <div><p className="font-bold">Keith Mutethia Ndege</p><p className="mt-1 text-sm text-[#a8a1b8]">Software Engineer · Nairobi, Kenya</p></div>
+        <div className="flex items-center gap-3">
+          <a className="grid h-10 w-10 place-items-center rounded-lg border border-[#302843] text-[#a8a1b8] hover:border-[#7045b5] hover:text-white" href={profile.github} target="_blank" rel="noreferrer" aria-label="GitHub"><Code2 size={17}/></a>
+          <a className="grid h-10 w-10 place-items-center rounded-lg border border-[#302843] text-[#a8a1b8] hover:border-[#7045b5] hover:text-white" href={`mailto:${profile.email}`} aria-label="Email"><Mail size={17}/></a>
+        </div>
+        <p className="text-sm text-[#a8a1b8]">© 2026 Keith Ndege</p>
+      </div>
+    </footer>
+  );
+}

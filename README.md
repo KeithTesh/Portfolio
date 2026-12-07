@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# The Shadow Monarch
 
-## Getting Started
+Responsive Next.js portfolio and CMS foundation for Keith Mutethia Ndege. Built with TypeScript, Tailwind CSS, React Three Fiber, Prisma 7, and Neon Postgres.
 
-First, run the development server:
+## Local development
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Install Node.js 22.12 or newer and run `npm ci`.
+2. Copy `.env.example` to `.env.local`.
+3. Add Neon's pooled `DATABASE_URL` and direct `DATABASE_URL_UNPOOLED` connection strings.
+4. Generate the Prisma client: `npm run db:generate`.
+5. Apply migrations after choosing the Neon project/branch: `npm run db:migrate:dev`.
+6. Start the app: `npm run dev`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The public contact form stores submissions in Neon. Resend notifications are sent when `RESEND_API_KEY` is configured.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Neon and Prisma
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `DATABASE_URL` must be the pooled Neon URL for application requests.
+- `DATABASE_URL_UNPOOLED` must be the direct Neon URL for Prisma migrations.
+- `.env.local` is git-ignored; never commit database URLs or credentials.
+- Use `npm run db:migrate:dev` for development and `npm run db:migrate` to apply checked-in migrations to a deployment.
+- Run `npm run build` to generate Prisma Client and build the app.
+- Run `npm run db:seed` once to create/update the sole CMS administrator from `ADMIN_EMAIL` and `ADMIN_PASSWORD`; passwords are bcrypt-hashed before storage.
 
-## Learn More
+An initial schema migration is checked in at `prisma/migrations/20261207110000_init`. Apply it only after confirming the intended Neon branch. For ongoing development, use a development branch rather than changing the production schema directly.
 
-To learn more about Next.js, take a look at the following resources:
+## GitHub and Vercel
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Create or choose a GitHub repository, then add it as this repository's `origin` and push the `main` branch.
+2. Import that GitHub repository in Vercel and keep the default Next.js build settings.
+3. Add `DATABASE_URL` and `DATABASE_URL_UNPOOLED` to Vercel's Production and Preview environments. Add Resend variables if email notifications are desired.
+4. Apply migrations to the selected Neon branch before serving the first deployment: `npm run db:migrate`.
+5. Pushes to GitHub will run the workflow in `.github/workflows/ci.yml`; Vercel can automatically build and deploy the connected repository.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+No GitHub remote, Neon project, or Vercel project has been linked yet. Those require choosing the target repository/database and signing in to the respective accounts.
 
-## Deploy on Vercel
+## Integrations and production readiness
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **CMS authentication:** `/admin` requires a database-backed admin account and signed, HTTP-only session cookie. Seed the account with `npm run db:seed`; login is rate-limited and the page does not prefill personal credentials. Use a unique admin password with at least 12 characters.
+- **Resend:** Configure `RESEND_API_KEY`, `CONTACT_FROM_EMAIL`, and `CONTACT_TO_EMAIL`.
+- **Arcjet:** `ARCJET_KEY` must be an Actor key beginning with `ajkey_`. An Arcjet Project key cannot be used by the SDK. Arcjet Shield, login/contact rate limits, and contact bot detection guard the corresponding handlers.
+- **Media storage and analytics:** schema foundations exist; a Cloudinary/UploadThing provider and analytics service still need configuration.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Copy `.env.example` to `.env.local` and set your values locally. Use a fresh, unique admin password (at least 12 characters), and do not paste credentials into chat or commit them. Never commit real values.

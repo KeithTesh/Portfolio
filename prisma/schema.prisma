@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RoleName {
+  ADMIN
+  EDITOR
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  ARCHIVED
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         RoleName @default(ADMIN)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Technology {
+  id        String             @id @default(cuid())
+  name      String             @unique
+  category  String
+  projects  ProjectTechnology[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+}
+
+model Project {
+  id             String             @id @default(cuid())
+  title          String
+  slug           String             @unique
+  shortDesc      String
+  fullDesc       String             @default("")
+  problem        String             @default("")
+  solution       String             @default("")
+  coverImage     String?
+  demoUrl        String?
+  githubUrl      String?
+  embedEnabled   Boolean            @default(false)
+  category       String
+  status         PublicationStatus  @default(DRAFT)
+  featured       Boolean            @default(false)
+  seoTitle       String?
+  seoDescription String?
+  publicationDate DateTime?
+  technologies   ProjectTechnology[]
+  images         ProjectImage[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  @@index([status, featured])
+}
+
+model ProjectTechnology {
+  projectId    String
+  technologyId String
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  technology   Technology @relation(fields: [technologyId], references: [id], onDelete: Cascade)
+  @@id([projectId, technologyId])
+}
+
+model ProjectImage {
+  id        String   @id @default(cuid())
+  projectId String
+  url       String
+  alt       String?
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model BlogCategory {
+  id     String     @id @default(cuid())
+  name   String     @unique
+  slug   String     @unique
+  posts  BlogPost[]
+}
+
+model BlogTag {
+  id    String        @id @default(cuid())
+  name  String        @unique
+  slug  String        @unique
+  posts BlogPostTag[]
+}
+
+model BlogPost {
+  id             String            @id @default(cuid())
+  title          String
+  slug           String            @unique
+  excerpt        String            @default("")
+  content        String
+  coverImage     String?
+  authorName     String
+  categoryId     String?
+  category       BlogCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags           BlogPostTag[]
+  status         PublicationStatus @default(DRAFT)
+  readingTime    Int               @default(1)
+  seoTitle       String?
+  seoDescription String?
+  publishedAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  @@index([status, publishedAt])
+}
+
+model BlogPostTag {
+  postId String
+  tagId  String
+  post   BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    BlogTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  @@id([postId, tagId])
+}
+
+model Experience {
+  id          String   @id @default(cuid())
+  role        String
+  company     String
+  period      String
+  description String
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Education {
+  id          String   @id @default(cuid())
+  degree      String
+  institution String
+  period      String
+  details     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Certification {
+  id        String   @id @default(cuid())
+  name      String
+  issuer    String?
+  url       String?
+  issuedAt  DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  role      String?
+  message   String
+  featured  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ContactSubmission {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  message   String
+  read      Boolean  @default(false)
+  archived  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  @@index([read, archived])
+}
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  name      String
+  url       String
+  mimeType  String
+  size      Int
+  alt       String?
+  createdAt DateTime @default(now())
+}
+
+model SiteSettings {
+  id          String  @id @default("main")
+  siteTitle   String  @default("Keith Mutethia Ndege | Software Engineer")
+  description String?
+  keywords    String?
+  siteUrl     String?
+  ogImage     String?
+  noIndex     Boolean @default(false)
+  verification String?
+  headline    String?
+  about       String?
+  cvUrl       String?
+  available   Boolean @default(true)
+  updatedAt   DateTime @updatedAt
+}
+
+model SocialLink {
+  id    String @id @default(cuid())
+  label String
+  url   String
+  icon  String?
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  type      String
+  path      String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  @@index([type, createdAt])
+}
