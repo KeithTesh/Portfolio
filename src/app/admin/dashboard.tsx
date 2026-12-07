@@ -29,7 +29,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { slugify } from "@/lib/slug";
 import { AdminDialogProvider, useAdminDialog } from "./admin-dialog";
 
@@ -229,6 +229,11 @@ const sections: { label: Section; icon: typeof LayoutDashboard; group: string }[
   { label: "Settings", icon: Settings, group: "Site" },
   { label: "Profile", icon: ShieldCheck, group: "Site" },
 ];
+
+function getSectionFromUrl(search: string): Section {
+  const sectionParam = new URLSearchParams(search).get("section")?.toLowerCase();
+  return sections.find(({ label }) => label.toLowerCase() === sectionParam)?.label ?? "Overview";
+}
 
 const emptyProject: ProjectForm = {
   title: "",
@@ -431,7 +436,8 @@ export function AdminDashboard() {
 }
 
 function AdminDashboardContent() {
-  const [activeSection, setActiveSection] = useState<Section>("Overview");
+  const searchParams = useSearchParams();
+  const activeSection = getSectionFromUrl(searchParams.toString());
   const [data, setData] = useState<DashboardData>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -440,43 +446,52 @@ function AdminDashboardContent() {
   const [signingOut, setSigningOut] = useState(false);
   const router = useRouter();
 
+  const fetchSectionData = useCallback(async (section: Section): Promise<Partial<DashboardData>> => {
+    if (section === "Overview") {
+      return { overview: await requestJson<Overview>("/api/admin/overview") };
+    }
+    if (section === "Projects") {
+      const result = await requestJson<{ projects: Project[] }>("/api/admin/projects");
+      return { projects: result.projects };
+    }
+    if (section === "Articles") {
+      const result = await requestJson<{ posts: Article[] }>("/api/admin/blog");
+      return { articles: result.posts };
+    }
+    if (section === "Media") {
+      return { media: await requestJson<NonNullable<DashboardData["media"]>>("/api/admin/media") };
+    }
+    if (section === "Calendar") {
+      return { calendar: await requestJson<NonNullable<DashboardData["calendar"]>>("/api/admin/calendar") };
+    }
+    if (section === "Social") {
+      return { social: await requestJson<NonNullable<DashboardData["social"]>>("/api/admin/social-posts") };
+    }
+    if (section === "Analytics") {
+      return { analytics: await requestJson<NonNullable<DashboardData["analytics"]>>("/api/admin/analytics") };
+    }
+    if (section === "Inbox") {
+      const result = await requestJson<{ messages: Message[] }>("/api/admin/messages");
+      return { messages: result.messages };
+    }
+    if (section === "SEO" || section === "Settings") {
+      return { settings: await requestJson<NonNullable<DashboardData["settings"]>>("/api/admin/settings") };
+    }
+    if (section === "Profile") {
+      const result = await requestJson<{ profile: AdminProfile }>("/api/admin/profile");
+      return { profile: result.profile };
+    }
+    return {};
+  }, []);
+
   const loadSection = useCallback(async (section: Section) => {
     if (section === "Overview") {
       setData((current) => ({ ...current, overview: undefined }));
     }
 
     try {
-      if (section === "Overview") {
-        const result = await requestJson<Overview>("/api/admin/overview");
-        setData((current) => ({ ...current, overview: result }));
-      } else if (section === "Projects") {
-        const result = await requestJson<{ projects: Project[] }>("/api/admin/projects");
-        setData((current) => ({ ...current, projects: result.projects }));
-      } else if (section === "Articles") {
-        const result = await requestJson<{ posts: Article[] }>("/api/admin/blog");
-        setData((current) => ({ ...current, articles: result.posts }));
-      } else if (section === "Media") {
-        const result = await requestJson<NonNullable<DashboardData["media"]>>("/api/admin/media");
-        setData((current) => ({ ...current, media: result }));
-      } else if (section === "Calendar") {
-        const result = await requestJson<NonNullable<DashboardData["calendar"]>>("/api/admin/calendar");
-        setData((current) => ({ ...current, calendar: result }));
-      } else if (section === "Social") {
-        const result = await requestJson<NonNullable<DashboardData["social"]>>("/api/admin/social-posts");
-        setData((current) => ({ ...current, social: result }));
-      } else if (section === "Analytics") {
-        const result = await requestJson<NonNullable<DashboardData["analytics"]>>("/api/admin/analytics");
-        setData((current) => ({ ...current, analytics: result }));
-      } else if (section === "Inbox") {
-        const result = await requestJson<{ messages: Message[] }>("/api/admin/messages");
-        setData((current) => ({ ...current, messages: result.messages }));
-      } else if (section === "SEO" || section === "Settings") {
-        const result = await requestJson<NonNullable<DashboardData["settings"]>>("/api/admin/settings");
-        setData((current) => ({ ...current, settings: result }));
-      } else if (section === "Profile") {
-        const result = await requestJson<{ profile: AdminProfile }>("/api/admin/profile");
-        setData((current) => ({ ...current, profile: result.profile }));
-      }
+      const result = await fetchSectionData(section);
+      setData((current) => ({ ...current, ...result }));
     } catch (loadError) {
       if (section === "Overview") {
         setData((current) => ({ ...current, overview: undefined }));
@@ -485,22 +500,26 @@ function AdminDashboardContent() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchSectionData]);
 
   useEffect(() => {
     let active = true;
-    void requestJson<Overview>("/api/admin/overview")
-      .then((overview) => {
-        if (active) setData((current) => ({ ...current, overview }));
+    void fetchSectionData(activeSection)
+      .then((result) => {
+        if (active) setData((current) => ({ ...current, ...result }));
       })
       .catch((loadError: unknown) => {
-        if (active) setError(loadError instanceof Error ? loadError.message : "Could not load the overview.");
+        if (!active) return;
+        if (activeSection === "Overview") {
+          setData((current) => ({ ...current, overview: undefined }));
+        }
+        setError(loadError instanceof Error ? loadError.message : "Could not load this section.");
       })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, []);
+  }, [activeSection, fetchSectionData]);
 
   async function mutate<T>(url: string, method: string, payload?: unknown) {
     setBusy(true);
@@ -520,6 +539,25 @@ function AdminDashboardContent() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function navigateToSection(section: Section) {
+    const nextSearchParams = new URLSearchParams(window.location.search);
+    if (section === "Overview") nextSearchParams.delete("section");
+    else nextSearchParams.set("section", section.toLowerCase());
+    const query = nextSearchParams.toString();
+    const nextUrl = query ? `/admin?${query}` : "/admin";
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+
+    setNotice("");
+    setError("");
+    setLoading(true);
+    if (activeSection === section) {
+      if (currentUrl !== nextUrl) router.push(nextUrl, { scroll: false });
+      void loadSection(section);
+      return;
+    }
+    router.push(nextUrl, { scroll: false });
   }
 
   async function logout() {
@@ -573,11 +611,7 @@ function AdminDashboardContent() {
                       <button
                         key={label}
                         onClick={() => {
-                          setActiveSection(label);
-                          setLoading(true);
-                          setNotice("");
-                          setError("");
-                          void loadSection(label);
+                          navigateToSection(label);
                         }}
                         className={`flex min-h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3 text-left text-xs font-semibold transition sm:text-sm lg:w-full ${
                           activeSection === label
@@ -621,7 +655,7 @@ function AdminDashboardContent() {
               </div>
             ) : (
               <>
-                {activeSection === "Overview" && <OverviewPanel overview={data.overview} onNavigate={setActiveSection} />}
+                {activeSection === "Overview" && <OverviewPanel overview={data.overview} onNavigate={navigateToSection} />}
                 {activeSection === "Projects" && <ProjectsPanel projects={data.projects ?? []} busy={busy} onMutate={mutate} />}
                 {activeSection === "Articles" && <ArticlesPanel articles={data.articles ?? []} busy={busy} onMutate={mutate} />}
                 {activeSection === "Media" && <MediaPanel media={data.media} onRefresh={() => loadSection("Media")} setError={setError} setNotice={setNotice} />}
