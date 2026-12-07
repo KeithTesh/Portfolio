@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: project.seoTitle || project.title,
     description: project.seoDescription || project.shortDesc,
-    alternates: project.canonicalUrl ? { canonical: project.canonicalUrl } : undefined,
+    alternates: { canonical: project.canonicalUrl || `/projects/${project.slug}` },
     openGraph: {
       title: project.seoTitle || project.title,
       description: project.seoDescription || project.shortDesc,

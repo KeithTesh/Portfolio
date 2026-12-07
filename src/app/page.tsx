@@ -1,9 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { ArrowRight, Code2, Download, Mail } from "lucide-react";
 import { EnergySphere } from "@/components/energy-sphere";
 import { experience, profile, skills } from "@/data/portfolio";
 import { getPublishedProjects, getSiteSettings } from "@/lib/public-content";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 async function HomeContent() {
   const [settings, publishedProjects] = await Promise.all([getSiteSettings(), getPublishedProjects()]);

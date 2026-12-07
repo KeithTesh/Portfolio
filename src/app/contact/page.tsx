@@ -1,7 +1,12 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { profile } from "@/data/portfolio";
 import { getSiteSettings } from "@/lib/public-content";
 import { ContactForm } from "./contact-form";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/contact" },
+};
 
 async function ContactContent() {
   const settings = await getSiteSettings();

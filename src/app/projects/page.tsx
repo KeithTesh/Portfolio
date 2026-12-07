@@ -1,7 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import { getPublishedProjects } from "@/lib/public-content";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/projects" },
+};
 
 async function ProjectsContent() {
   const projects = await getPublishedProjects();

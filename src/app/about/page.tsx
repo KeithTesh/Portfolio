@@ -1,7 +1,12 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import { experience, profile, skills } from "@/data/portfolio";
 import { getSiteSettings } from "@/lib/public-content";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/about" },
+};
 
 async function AboutContent() {
   const settings = await getSiteSettings();

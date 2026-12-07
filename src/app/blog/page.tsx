@@ -1,7 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import { getPublishedArticles } from "@/lib/public-content";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/blog" },
+};
 
 async function BlogContent() {
   const articles = await getPublishedArticles();
