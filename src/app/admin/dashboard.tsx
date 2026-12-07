@@ -1063,7 +1063,64 @@ function InboxPanel({
         <div className="flex gap-2"><button onClick={() => setArchived(false)} className={`secondary-button !min-h-9 !px-3 text-xs ${!archived ? "!border-[#7045b5]" : ""}`}>Inbox</button><button onClick={() => setArchived(true)} className={`secondary-button !min-h-9 !px-3 text-xs ${archived ? "!border-[#7045b5]" : ""}`}>Archived</button></div>
         <label className="relative block w-full sm:max-w-xs"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8f879f]" /><input className="admin-input !min-h-10 !pl-9" placeholder="Search messages" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       </div>
-      <div className="divide-y divide-[#302843]">{filtered.map((message) => <article key={message.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><button className="min-w-0 text-left" onClick={() => { setSelected(message); if (!message.read) void onMutate(`/api/admin/messages/${message.id}`, "PATCH", { read: true }); }}><div className="flex flex-wrap items-center gap-2"><span className={`h-2 w-2 rounded-full ${message.read ? "bg-[#554a68]" : "bg-[#a477ff]"}`} /><span className="font-semibold">{message.name}</span><span className="text-xs text-[#8f879f]">{message.email}</span></div><p className="mt-1 truncate text-sm text-[#c8c1d4]">{message.subject}</p><p className="mt-1 line-clamp-1 text-xs text-[#8f879f]">{message.message}</p></button><div className="flex items-center justify-between gap-3 sm:justify-end"><time className="shrink-0 text-xs text-[#8f879f]">{formatDate(message.createdAt)}</time><button className="secondary-button !min-h-8 !px-2.5 text-xs" disabled={busy} onClick={() => void onMutate(`/api/admin/messages/${message.id}`, "PATCH", { archived: !archived })}>{archived ? <Inbox size={13} /> : <Archive size={13} />}{archived ? "Restore" : "Archive"}</button><button className="icon-button danger-button" aria-label="Delete message" onClick={async () => { if (await confirm({ title: "Delete message?", message: "Permanently delete this message? This cannot be undone.", confirmLabel: "Delete", intent: "danger" })) await onMutate(`/api/admin/messages/${message.id}`, "DELETE"); }}><Trash2 size={14} /></button></div></article>)}{!filtered.length && <EmptyState title={archived ? "No archived messages" : "Your inbox is clear"} message={query ? "Try another search." : "Contact form submissions will appear here."} icon={<Inbox size={24} />} />}</div>
+      <div className="divide-y divide-[#302843]">
+        {filtered.map((message) => (
+          <article key={message.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <button
+              className="min-w-0 text-left"
+              onClick={() => {
+                setSelected(message);
+                if (!message.read) void onMutate(`/api/admin/messages/${message.id}`, "PATCH", { read: true });
+              }}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`h-2 w-2 rounded-full ${message.read ? "bg-[#554a68]" : "bg-[#a477ff]"}`} />
+                <span className="font-semibold">{message.name}</span>
+                <span className="text-xs text-[#8f879f]">{message.email}</span>
+              </div>
+              <p className="mt-1 truncate text-sm text-[#c8c1d4]">{message.subject}</p>
+              <p className="mt-1 line-clamp-1 text-xs text-[#8f879f]">{message.message}</p>
+            </button>
+            <div className="flex items-center justify-between gap-3 sm:justify-end">
+              <time className="shrink-0 text-xs text-[#8f879f]">{formatDate(message.createdAt)}</time>
+              <button
+                className="secondary-button !min-h-8 !px-2.5 text-xs"
+                disabled={busy}
+                onClick={() => void onMutate(`/api/admin/messages/${message.id}`, "PATCH", { archived: !archived })}
+              >
+                {archived ? <Inbox size={13} /> : <Archive size={13} />}
+                {archived ? "Restore" : "Archive"}
+              </button>
+              <button
+                className="secondary-button !min-h-8 !border-rose-500/40 !bg-rose-500/10 !px-2.5 text-xs !text-rose-100 hover:!bg-rose-500/20"
+                aria-label={`Delete message from ${message.name}`}
+                title="Delete message"
+                disabled={busy}
+                onClick={async () => {
+                  if (await confirm({
+                    title: "Delete message?",
+                    message: "Permanently delete this message? This cannot be undone.",
+                    confirmLabel: "Delete",
+                    intent: "danger",
+                  })) {
+                    await onMutate(`/api/admin/messages/${message.id}`, "DELETE");
+                  }
+                }}
+              >
+                <Trash2 size={14} />
+                Delete
+              </button>
+            </div>
+          </article>
+        ))}
+        {!filtered.length && (
+          <EmptyState
+            title={archived ? "No archived messages" : "Your inbox is clear"}
+            message={query ? "Try another search." : "Contact form submissions will appear here."}
+            icon={<Inbox size={24} />}
+          />
+        )}
+      </div>
     </div>
     {selected && (
       <EditorModal title={selected.subject} onClose={() => setSelected(null)}>
